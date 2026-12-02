@@ -269,6 +269,12 @@ class AirPodsViewModel(
         }
     }
 
+    /** Switches the equalizer off; the saved hand-made setting stays as it is. */
+    fun turnOffEq() {
+        rememberEq(_uiState.value.eqMemory.picked())
+        sendCustomEq(_uiState.value.customEq.withBands(50, 50, 50).withEnabled(false))
+    }
+
     /** Picks Flat or a preset; the saved hand-made setting stays as it is. */
     fun selectEq(preset: EqPreset?) {
         rememberEq(_uiState.value.eqMemory.picked())

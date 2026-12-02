@@ -51,8 +51,15 @@ data class EqBands(val low: Int, val mid: Int, val high: Int) {
 
 val CustomEq.bands: EqBands get() = EqBands(low, mid, high)
 
-/** Which option of the equalizer is the current one. There is always exactly one. */
+/**
+ * Which option of the equalizer is the current one. There is always exactly one. [Custom] is the
+ * Custom tab; the others are the tiles on the Recommended tab.
+ */
 sealed interface EqChoice {
+    /** The equalizer is switched off. */
+    data object Off : EqChoice
+
+    /** The equalizer is on with every band at its middle. */
     data object Flat : EqChoice
     data object Custom : EqChoice
     data class Preset(val preset: EqPreset) : EqChoice
@@ -64,7 +71,9 @@ sealed interface EqChoice {
  */
 data class EqMemory(val saved: EqBands? = null, val chosen: Boolean = false) {
     fun choice(eq: CustomEq): EqChoice {
-        if (!eq.isEnabled() || eq.bands == EqBands.FLAT) return EqChoice.Flat
+        // Bands left over while the equalizer is off are not heard.
+        if (!eq.isEnabled()) return EqChoice.Off
+        if (eq.bands == EqBands.FLAT) return EqChoice.Flat
         if (chosen && eq.bands == saved) return EqChoice.Custom
         return EqPreset.matching(eq)?.let { EqChoice.Preset(it) } ?: EqChoice.Custom
     }
@@ -73,7 +82,7 @@ data class EqMemory(val saved: EqBands? = null, val chosen: Boolean = false) {
     fun edited(bands: EqBands): EqMemory =
         if (bands == EqBands.FLAT) EqMemory() else EqMemory(bands, chosen = true)
 
-    /** After Flat or a preset is picked. */
+    /** After Off, Flat or a preset is picked. */
     fun picked(): EqMemory = copy(chosen = false)
 
     /** After the saved setting is picked. */

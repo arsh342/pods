@@ -40,8 +40,8 @@ What you see depends on the AirPods model, firmware and Android version. Unsuppo
 - Pictures and icons that match the connected model.
 
 ### Equalizer
-- Flat (the default) and presets for the AirPods' own three-band equalizer, plus a custom graph for bass, mid and treble.
-- Your hand-made setting is saved as **Custom** next to the presets, so you can switch back to it. Reset clears it.
+- **Off** switches the equalizer off. **Flat** and presets use the AirPods' own three-band equalizer, and the **Custom** tab has a graph for bass, mid and treble.
+- Your hand-made setting is saved. Tap the **Custom** tab to bring it back, and Pods opens on that tab while it is in use. Reset clears it.
 - A shortcut to Samsung's or Android's phone equalizer. Pods does not process audio.
 
 ### Battery widget

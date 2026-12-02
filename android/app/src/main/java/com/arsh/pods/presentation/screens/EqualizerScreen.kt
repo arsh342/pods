@@ -127,8 +127,10 @@ fun EqualizerScreen(viewModel: AirPodsViewModel) {
 
         if (Capability.CUSTOM_EQ in state.capabilities) {
             val current = state.eqMemory.choice(eq)
-            // Recommended lists the choices; Custom is the graph for a hand-made setting.
-            var showCustom by rememberSaveable { mutableStateOf(false) }
+            // Recommended lists the choices; Custom is the graph for a hand-made setting. A custom
+            // setting that is in use always opens on the Custom tab.
+            var showCustom by rememberSaveable { mutableStateOf(current == EqChoice.Custom) }
+            LaunchedEffect(current) { if (current == EqChoice.Custom) showCustom = true }
             /** Shows these bands at once, and drops a graph change still waiting to be sent. */
             fun show(bands: EqBands) {
                 sendJob?.cancel()
@@ -136,10 +138,17 @@ fun EqualizerScreen(viewModel: AirPodsViewModel) {
                 mid.floatValue = bands.mid.toFloat()
                 high.floatValue = bands.high.toFloat()
             }
-            fun openGraph() {
+            fun openCustom() {
                 showCustom = true
-                // The graph only works once the custom equalizer is on, and starts flat.
-                if (!eq.isEnabled()) {
+                val saved = state.eqMemory.saved
+                if (saved != null) {
+                    // Brings back the saved setting, unless it is already the one in use.
+                    if (current != EqChoice.Custom) {
+                        show(saved)
+                        viewModel.selectSavedEq()
+                    }
+                } else if (!eq.isEnabled()) {
+                    // With nothing saved the graph starts flat, and only works once the equalizer is on.
                     show(EqBands.FLAT)
                     viewModel.selectEq(null)
                 }
@@ -152,19 +161,20 @@ fun EqualizerScreen(viewModel: AirPodsViewModel) {
                     true to stringResource(R.string.custom)
                 ),
                 selected = showCustom,
-                onSelect = { custom -> if (custom) openGraph() else showCustom = false }
+                onSelect = { custom -> if (custom) openCustom() else showCustom = false }
             )
 
             if (!showCustom) {
-                // Flat first, then the presets and the saved setting, two to a row.
-                val choices = listOf(EqChoice.Flat) +
-                    EqPreset.entries.map { EqChoice.Preset(it) } + EqChoice.Custom
+                // Off and Flat first, then the presets, two to a row.
+                val choices = listOf(EqChoice.Off, EqChoice.Flat) +
+                    EqPreset.entries.map { EqChoice.Preset(it) }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     choices.chunked(2).forEach { pair ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { choice ->
                                 val selected = choice == current
                                 val label = when (choice) {
+                                    EqChoice.Off -> R.string.off
                                     EqChoice.Flat -> R.string.eq_preset_flat
                                     EqChoice.Custom -> R.string.custom
                                     is EqChoice.Preset -> choice.preset.label
@@ -185,6 +195,10 @@ fun EqualizerScreen(viewModel: AirPodsViewModel) {
                                         .selectable(selected = selected, role = Role.RadioButton) {
                                             if (!selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                             when (choice) {
+                                                EqChoice.Off -> {
+                                                    show(EqBands.FLAT)
+                                                    viewModel.turnOffEq()
+                                                }
                                                 EqChoice.Flat -> {
                                                     show(EqBands.FLAT)
                                                     viewModel.selectEq(null)
@@ -194,11 +208,8 @@ fun EqualizerScreen(viewModel: AirPodsViewModel) {
                                                     show(EqBands(preset.low, preset.mid, preset.high))
                                                     viewModel.selectEq(preset)
                                                 }
-                                                // With nothing saved yet, the graph is where to make one.
-                                                EqChoice.Custom -> {
-                                                    state.eqMemory.saved?.let { show(it) }
-                                                    if (!viewModel.selectSavedEq()) openGraph()
-                                                }
+                                                // Custom has its own tab, not a tile.
+                                                EqChoice.Custom -> openCustom()
                                             }
                                         }
                                         .padding(vertical = 14.dp)

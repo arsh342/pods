@@ -33,8 +33,8 @@ class EqPresetsTest {
     }
 
     @Test
-    fun theGridWithFlatAndCustomFillsEveryRow() {
-        // Shown two to a row: Flat, the presets, then the saved custom setting.
+    fun theGridWithOffAndFlatFillsEveryRow() {
+        // Shown two to a row: Off, Flat, then the presets. Custom has its own tab.
         assertEquals(0, (EqPreset.entries.size + 2) % 2)
     }
 
@@ -42,11 +42,17 @@ class EqPresetsTest {
     private val handMade = EqBands(60, 50, 40)
 
     @Test
-    fun aFreshStartShowsFlat() {
-        assertEquals(EqChoice.Flat, fresh.choice(CustomEq(state = 1, low = 50, mid = 50, high = 50)))
-        assertEquals(EqChoice.Flat, fresh.choice(eq(50, 50, 50)))
+    fun anEqualizerThatIsOffShowsOff() {
+        assertEquals(EqChoice.Off, fresh.choice(CustomEq(state = 1, low = 50, mid = 50, high = 50)))
         // Bands left over while the equalizer is off are not heard.
-        assertEquals(EqChoice.Flat, fresh.choice(CustomEq(state = 1, low = 80, mid = 50, high = 50)))
+        assertEquals(EqChoice.Off, fresh.choice(CustomEq(state = 1, low = 80, mid = 50, high = 50)))
+        // Not even a saved setting makes it Custom.
+        assertEquals(EqChoice.Off, fresh.edited(handMade).choice(CustomEq(state = 1, low = 60, mid = 50, high = 40)))
+    }
+
+    @Test
+    fun anEqualizerThatIsOnAndFlatShowsFlat() {
+        assertEquals(EqChoice.Flat, fresh.choice(eq(50, 50, 50)))
     }
 
     @Test
@@ -77,6 +83,15 @@ class EqPresetsTest {
 
         assertEquals(handMade, memory.saved)
         assertEquals(EqChoice.Flat, memory.choice(eq(50, 50, 50)))
+        assertEquals(EqChoice.Custom, memory.restored().choice(eq(60, 50, 40)))
+    }
+
+    @Test
+    fun turningTheEqualizerOffKeepsTheSavedSetting() {
+        val memory = fresh.edited(handMade).picked()
+
+        assertEquals(handMade, memory.saved)
+        assertEquals(EqChoice.Off, memory.choice(CustomEq(state = 1, low = 50, mid = 50, high = 50)))
         assertEquals(EqChoice.Custom, memory.restored().choice(eq(60, 50, 40)))
     }
 
