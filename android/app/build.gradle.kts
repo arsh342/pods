@@ -1,6 +1,6 @@
 import java.util.Properties
 
-val appVersionName = "1.0.6"
+val appVersionName = "1.0.7"
 
 plugins {
     alias(libs.plugins.android.application)
@@ -48,7 +48,7 @@ android {
     defaultConfig {
         applicationId = "com.arsh.pods"
         targetSdk = 37
-        versionCode = 68
+        versionCode = 69
         versionName = appVersionName
     }
     buildTypes {
