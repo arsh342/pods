@@ -28,7 +28,6 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -82,7 +81,6 @@ private fun MainTab.icon(selected: Boolean): Int = when (this) {
 fun MainTab.title(): String = stringResource(label)
 
 private val ItemHeight = 48.dp
-private val MaxBarWidth = 336.dp
 
 /** The floating capsule used to move between the main pages, styled like One UI's bottom tabs. */
 @Composable
@@ -97,8 +95,8 @@ fun FloatingTabBar(
 
     BoxWithConstraints(
         modifier = modifier
-            .padding(horizontal = 16.dp)
-            .widthIn(max = MaxBarWidth)
+            // As wide as the cards and buttons on the pages.
+            .padding(horizontal = 12.dp)
             .fillMaxWidth()
             .shadow(6.dp, CircleShape)
             .clip(CircleShape)

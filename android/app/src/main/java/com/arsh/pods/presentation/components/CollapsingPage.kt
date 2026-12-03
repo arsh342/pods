@@ -21,6 +21,7 @@ package com.arsh.pods.presentation.components
 import com.arsh.pods.presentation.theme.TitleWeight
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.rememberScrollableState
 import androidx.compose.foundation.gestures.scrollable
@@ -60,6 +61,9 @@ import kotlin.math.roundToInt
 // Share of the screen the expanded header takes, with the title in its middle.
 private const val ExpandedFraction = 0.375f
 
+// Per second; a release faster than this is a flick.
+private val FlickSpeed = 150.dp
+
 /**
  * A page with One UI's expandable header. It opens with the title centred in the top third; scrolling
  * up closes that space first and then scrolls the content, and letting go half way snaps to one end.
@@ -86,7 +90,15 @@ fun CollapsingPage(
     // How far the header can travel. Zero on screens too short to have room for it.
     val range = with(density) { (expandedHeight - collapsedTop).toPx() }.coerceAtLeast(0f)
     SideEffect { state.heightOffsetLimit = -range }
-    val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(state)
+    // The stock behaviour only follows the finger; its two-step release animation felt forced.
+    val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
+        state, snapAnimationSpec = null, flingAnimationSpec = null
+    )
+    val decay = rememberSplineBasedDecay<Float>()
+    val flickVelocity = with(density) { FlickSpeed.toPx() }
+    val header = remember(state, behavior.nestedScrollConnection, decay, flickVelocity) {
+        snappingHeader(state, behavior.nestedScrollConnection, flickVelocity, decay)
+    }
     // Lets pages that do not scroll by themselves still open and close the header.
     val idleScroll = rememberScrollableState { 0f }
     val atTop by remember(state) { derivedStateOf { state.contentOffset > -1f } }
@@ -96,7 +108,7 @@ fun CollapsingPage(
         modifier = Modifier
             .fillMaxSize()
             .clipToBounds()
-            .nestedScroll(behavior.nestedScrollConnection)
+            .nestedScroll(header)
             .scrollable(idleScroll, Orientation.Vertical)
     ) {
         Box(

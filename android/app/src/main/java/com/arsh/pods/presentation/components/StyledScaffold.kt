@@ -108,7 +108,7 @@ fun StyledScaffold(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(bottom = 9.dp)
+                        .padding(bottom = 2.dp)
                 ) {
                     it(hazeState)
                 }
