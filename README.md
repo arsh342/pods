@@ -4,22 +4,6 @@ Pods is an Android companion app for AirPods, with an interface that follows Sam
 
 Pods is an independent community project, not affiliated with or endorsed by Apple or Samsung. AirPods is a trademark of Apple Inc., and the product pictures shown in the app belong to their owner.
 
-## Screenshots
-
-| Home | Controls | Settings |
-|---|---|---|
-| <img src="screenshots/home.png" width="240" alt="Home page with battery levels and listening modes"> | <img src="screenshots/controls.png" width="240" alt="Controls page with press and hold and call controls"> | <img src="screenshots/settings.png" width="240" alt="Settings page"> |
-
-| Equalizer presets | Custom equalizer |
-|---|---|
-| <img src="screenshots/equalizer-presets.png" width="240" alt="Equalizer presets in two columns"> | <img src="screenshots/equalizer-custom.png" width="240" alt="Custom equalizer graph with a reset button"> |
-
-**Battery widgets** in several sizes on the home screen:
-
-<img src="screenshots/widgets.png" width="360" alt="Battery widgets in 3×2, 1×2, large and 4×1 sizes, dark and light">
-
-Screenshots are from a Galaxy S24 with AirPods 4 (ANC).
-
 ## Features
 
 What you see depends on the AirPods model, firmware and Android version. Unsupported controls are hidden.
