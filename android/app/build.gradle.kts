@@ -1,6 +1,6 @@
 import java.util.Properties
 
-val appVersionName = "1.0.8"
+val appVersionName = "2.0.0"
 
 plugins {
     alias(libs.plugins.android.application)
@@ -88,7 +88,6 @@ android {
         create("play") {
             dimension = "env"
             buildConfigField("Boolean", "PLAY_BUILD", "true")
-            versionNameSuffix = "-play"
             minSdk = 36
         }
     }

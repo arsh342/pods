@@ -47,13 +47,14 @@ fun OneUiPage(scrollState: ScrollState, content: @Composable ColumnScope.() -> U
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
+    val clearance = if (LocalPageLayout.current == PageLayout.Compact) 112.dp else RailHeight + 24.dp
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .verticalScroll(scrollState)
             // The bottom space keeps the last row clear of the floating tab bar.
-            .padding(start = 12.dp, end = 12.dp, top = top + OneUiPageTop, bottom = bottom + 112.dp),
+            .padding(start = 12.dp, end = 12.dp, top = top + OneUiPageTop, bottom = bottom + clearance),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content
     )

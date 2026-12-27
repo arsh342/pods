@@ -78,7 +78,8 @@ object LowBatteryNotification {
 
     /** [newThreshold] is true when a part has just reached the next step down. */
     fun refresh(context: Context, channel: String, battery: List<Battery>, newThreshold: Boolean) {
-        val low = lowBatteryParts(battery)
+        val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val low = lowBatteryParts(battery) { prefs.alerts(it).maxOrNull() ?: 0 }
         if (low.isEmpty()) {
             remove(context)
             return

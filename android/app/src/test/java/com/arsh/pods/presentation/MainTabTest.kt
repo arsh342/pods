@@ -29,7 +29,7 @@ class MainTabTest {
         assertEquals(
             listOf(
                 MainSetting.BATTERY, MainSetting.LISTENING_MODE,
-                MainSetting.CONVERSATION_AWARENESS, MainSetting.EQUALIZER, MainSetting.DISCONNECT
+                MainSetting.CONVERSATION_AWARENESS, MainSetting.EQUALIZER, MainSetting.ABOUT, MainSetting.DISCONNECT
             ),
             settingsOn(MainTab.HOME, everything, true)
         )
@@ -38,7 +38,7 @@ class MainTabTest {
     @Test
     fun modelWithoutCapabilitiesKeepsOnlyUniversalSettings() {
         assertEquals(
-            listOf(MainSetting.BATTERY, MainSetting.EQUALIZER, MainSetting.DISCONNECT),
+            listOf(MainSetting.BATTERY, MainSetting.EQUALIZER, MainSetting.ABOUT, MainSetting.DISCONNECT),
             settingsOn(MainTab.HOME, emptySet(), false)
         )
         assertEquals(listOf(MainSetting.CALL_CONTROLS), settingsOn(MainTab.CONTROLS, emptySet(), false))
@@ -65,9 +65,18 @@ class MainTabTest {
             settingsOn(MainTab.CONTROLS, capabilities, false)
         )
         assertEquals(
-            listOf(MainSetting.PERSONALIZED_VOLUME, MainSetting.ADAPTIVE_AUDIO, MainSetting.MICROPHONE),
+            listOf(MainSetting.LISTENING_PROFILES, MainSetting.PERSONALIZED_VOLUME, MainSetting.ADAPTIVE_AUDIO, MainSetting.MICROPHONE),
             settingsOn(MainTab.SOUND, capabilities, false)
         )
+    }
+
+    @Test
+    fun adaptiveAudioIsIndependentOfPersonalizedVolume() {
+        val basic = AirPodsModels.getModelByModelNumber("A3053")!!.capabilities
+        assertFalse(MainSetting.ADAPTIVE_AUDIO in settingsOn(MainTab.SOUND, basic, false))
+        val adaptive = settingsOn(MainTab.SOUND, setOf(Capability.ADAPTIVE_AUDIO), false)
+        assertTrue(MainSetting.ADAPTIVE_AUDIO in adaptive)
+        assertFalse(MainSetting.PERSONALIZED_VOLUME in adaptive)
     }
 
     @Test

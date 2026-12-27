@@ -20,20 +20,21 @@
 
 package com.arsh.pods.presentation.screens
 
-import com.arsh.pods.presentation.components.EditableListRow
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ScrollState
 import com.arsh.pods.presentation.components.OneUiPage
 import com.arsh.pods.presentation.components.title
+import com.arsh.pods.presentation.components.StyledSlider
+import com.arsh.pods.presentation.components.SegmentedSelector
+import dev.oneuiproject.oneui.R as OneUiR
 import com.arsh.pods.presentation.navigation.MainSetting
 import com.arsh.pods.presentation.navigation.MainTab
 import com.arsh.pods.presentation.navigation.settingsOn
 import android.annotation.SuppressLint
 import android.content.Context.MODE_PRIVATE
 import android.content.Intent
-import android.content.SharedPreferences
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -46,6 +47,9 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import com.arsh.pods.presentation.components.LocalPageLayout
+import com.arsh.pods.presentation.components.PageLayout
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -69,7 +73,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.material3.toPath
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -93,7 +96,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -108,7 +110,6 @@ import com.arsh.pods.R
 import com.arsh.pods.bluetooth.AACPManager
 import com.arsh.pods.bluetooth.ATTHandles
 import com.arsh.pods.presentation.MaterialIcons
-import com.arsh.pods.presentation.components.AboutCard
 import com.arsh.pods.presentation.components.BatteryView
 import com.arsh.pods.presentation.components.CallControlSettings
 import com.arsh.pods.presentation.components.HearingHealthSettings
@@ -130,23 +131,25 @@ import kotlin.time.Duration.Companion.seconds
 @Composable
 fun AirPodsSettingsRoute(
     viewModel: AirPodsViewModel,
-    onRename: (String) -> Unit,
     navigateToHearingProtection: () -> Unit,
     navigateToHearingAid: () -> Unit,
     navigateToLeftLongPress: () -> Unit,
     navigateToRightLongPress: () -> Unit,
-        navigateToAdaptiveStrength: () -> Unit,
     navigateToHeadTracking: () -> Unit,
     navigateToAccessibility: () -> Unit,
-    navigateToVersion: () -> Unit,
+    navigateToAbout: () -> Unit,
     navigateToCallControlScreen: (action: String) -> Unit,
-    navigateToMicrophoneSettings: () -> Unit,
     navigateToEqualizer: () -> Unit,
     navigateToAppSettings: () -> Unit,
     tab: MainTab,
     scrollState: ScrollState,
 ) {
     val state by viewModel.uiState.collectAsState()
+    var profiles by remember { mutableStateOf(false) }
+    if (profiles && state.isLocallyConnected) {
+        ListeningProfiles(state, viewModel::applyProfile) { profiles = false }
+    }
+    LaunchedEffect(state.isLocallyConnected) { if (!state.isLocallyConnected) profiles = false }
 
     val m3eEnabled = LocalDesignSystem.current == DesignSystem.OneUI
     val topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() +
@@ -177,18 +180,16 @@ fun AirPodsSettingsRoute(
             setOffListeningMode = viewModel::setOffListeningMode,
             disconnect = viewModel::disconnect,
 
-            onRename = onRename,
             navigateToHearingProtection = navigateToHearingProtection,
             navigateToHearingAid = navigateToHearingAid,
             navigateToLeftLongPress = navigateToLeftLongPress,
             navigateToRightLongPress = navigateToRightLongPress,
-                        navigateToAdaptiveStrength = navigateToAdaptiveStrength,
             navigateToHeadTracking = navigateToHeadTracking,
             navigateToAccessibility = navigateToAccessibility,
-            navigateToVersion = navigateToVersion,
+            navigateToAbout = navigateToAbout,
             navigateToCallControlScreen = navigateToCallControlScreen,
-            navigateToMicrophoneSettings = navigateToMicrophoneSettings,
             navigateToEqualizer = navigateToEqualizer,
+            openProfiles = { profiles = true },
 
             activateDemoMode = viewModel::activateDemoMode,
             reconnectFromSavedMac = viewModel::reconnectFromSavedMac,
@@ -220,19 +221,17 @@ fun AirPodsSettingsScreen(
         setOffListeningMode: (Boolean) -> Unit,
         disconnect: () -> Unit,
 
-        onRename: (String) -> Unit,
         navigateToHearingProtection: () -> Unit,
         navigateToHearingAid: () -> Unit,
         navigateToLeftLongPress: () -> Unit,
         navigateToRightLongPress: () -> Unit,
-                navigateToAdaptiveStrength: () -> Unit,
             navigateToHeadTracking: () -> Unit,
         navigateToAccessibility: () -> Unit,
-        navigateToVersion: () -> Unit,
+        navigateToAbout: () -> Unit,
             navigateToCallControlScreen: (action: String) -> Unit,
-        navigateToMicrophoneSettings: () -> Unit,
         navigateToEqualizer: () -> Unit,
 
+        openProfiles: () -> Unit = {},
         activateDemoMode: () -> Unit,
         reconnectFromSavedMac: () -> Unit,
         navigateToAppSettings: () -> Unit = {},
@@ -240,39 +239,15 @@ fun AirPodsSettingsScreen(
         scrollState: ScrollState = rememberScrollState(),
 ) {
     val sharedPreferences = LocalContext.current.getSharedPreferences("settings", MODE_PRIVATE)
-    val isAppleDesign = LocalDesignSystem.current == DesignSystem.Apple
-    var deviceName by remember {
-        mutableStateOf(
-            TextFieldValue(
-                sharedPreferences.getString("name", state.deviceName).toString()
-            )
-        )
-    }
-
-    val nameChangeListener = remember {
-        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "name") {
-                deviceName =
-                    TextFieldValue(sharedPreferences.getString("name", "AirPods Pro").toString())
-            }
-        }
-    }
-
-    DisposableEffect(Unit) {
-        sharedPreferences.registerOnSharedPreferenceChangeListener(nameChangeListener)
-        onDispose {
-            sharedPreferences.unregisterOnSharedPreferenceChangeListener(nameChangeListener)
-        }
-    }
-
     if (state.isLocallyConnected) {
         val settings = settingsOn(tab, state.capabilities, state.vendorIdHook)
-        fun shown(setting: MainSetting) = setting in settings
-        fun any(vararg group: MainSetting) = group.any(::shown)
-        fun flag(id: AACPManager.Companion.ControlCommandIdentifiers) =
-            state.controlStates[id]?.getOrNull(0) == 0x01.toByte()
+        @Composable
+        fun SettingsPane(items: List<MainSetting>) {
+            fun shown(setting: MainSetting) = setting in items
+            fun any(vararg group: MainSetting) = group.any(::shown)
+            fun flag(id: AACPManager.Companion.ControlCommandIdentifiers) =
+                state.controlStates[id]?.getOrNull(0) == 0x01.toByte()
 
-        OneUiPage(scrollState = scrollState) {
             if (shown(MainSetting.BATTERY)) Column {
                 BatteryView(
                     batteryList = state.battery,
@@ -292,7 +267,7 @@ fun AirPodsSettingsScreen(
                 )
             }
 
-            if (any(MainSetting.CONVERSATION_AWARENESS, MainSetting.EQUALIZER)) Column {
+            if (any(MainSetting.CONVERSATION_AWARENESS, MainSetting.EQUALIZER, MainSetting.ABOUT)) Column {
                 StyledList {
                     if (shown(MainSetting.CONVERSATION_AWARENESS)) {
                         val id = AACPManager.Companion.ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG
@@ -304,6 +279,9 @@ fun AirPodsSettingsScreen(
                     }
                     if (shown(MainSetting.EQUALIZER)) {
                         StyledListItem(name = stringResource(R.string.equalizer), onClick = navigateToEqualizer)
+                    }
+                    if (shown(MainSetting.ABOUT)) {
+                        StyledListItem(name = stringResource(R.string.about_airpods), onClick = navigateToAbout)
                     }
                 }
             }
@@ -332,11 +310,14 @@ fun AirPodsSettingsScreen(
             }
 
             if (any(
-                    MainSetting.PERSONALIZED_VOLUME, MainSetting.ADAPTIVE_AUDIO,
-                    MainSetting.MICROPHONE, MainSetting.LOUD_SOUND_REDUCTION
+                    MainSetting.LISTENING_PROFILES, MainSetting.PERSONALIZED_VOLUME,
+                    MainSetting.LOUD_SOUND_REDUCTION
                 )
             ) Column {
                 StyledList {
+                    if (shown(MainSetting.LISTENING_PROFILES)) {
+                        StyledListItem(name = "Listening profiles", onClick = openProfiles)
+                    }
                     if (shown(MainSetting.PERSONALIZED_VOLUME)) {
                         val id = AACPManager.Companion.ControlCommandIdentifiers.ADAPTIVE_VOLUME_CONFIG
                         StyledToggle(
@@ -345,12 +326,6 @@ fun AirPodsSettingsScreen(
                             checked = flag(id),
                             onCheckedChange = { setControlCommandBoolean(id, it) }
                         )
-                    }
-                    if (shown(MainSetting.ADAPTIVE_AUDIO)) {
-                        StyledListItem(name = stringResource(R.string.adaptive_audio), onClick = navigateToAdaptiveStrength)
-                    }
-                    if (shown(MainSetting.MICROPHONE)) {
-                        StyledListItem(name = stringResource(R.string.microphone_mode), onClick = navigateToMicrophoneSettings)
                     }
                     if (shown(MainSetting.LOUD_SOUND_REDUCTION)) {
                         StyledToggle(
@@ -368,6 +343,36 @@ fun AirPodsSettingsScreen(
                 }
             }
 
+            if (shown(MainSetting.ADAPTIVE_AUDIO)) {
+                val id = AACPManager.Companion.ControlCommandIdentifiers.AUTO_ANC_STRENGTH
+                val strength = state.controlStates[id]?.firstOrNull()?.toInt() ?: 50
+                StyledSlider(
+                    label = stringResource(R.string.adaptive_audio),
+                    value = 100f - strength.coerceIn(0, 100),
+                    onValueChange = { setControlCommandInt(id, (100f - it).toInt()) },
+                    valueRange = 0f..100f,
+                    snapPoints = listOf(0f, 50f, 100f),
+                    startIcon = OneUiR.drawable.ic_oui_volume_down,
+                    endIcon = OneUiR.drawable.ic_oui_volume_up,
+                    independent = true,
+                    description = stringResource(R.string.adaptive_audio_description)
+                )
+            }
+
+            if (shown(MainSetting.MICROPHONE)) {
+                val id = AACPManager.Companion.ControlCommandIdentifiers.MIC_MODE
+                SegmentedSelector(
+                    title = stringResource(R.string.microphone_mode),
+                    options = listOf(
+                        0 to stringResource(R.string.microphone_automatic),
+                        1 to stringResource(R.string.microphone_always_right),
+                        2 to stringResource(R.string.microphone_always_left)
+                    ),
+                    selected = state.controlStates[id]?.firstOrNull()?.toInt() ?: 0,
+                    onSelect = { setControlCommandInt(id, it) }
+                )
+            }
+
             if (any(MainSetting.HEARING_PROTECTION, MainSetting.HEARING_AID)) Column {
                 HearingHealthSettings(
                     hasPPECapability = shown(MainSetting.HEARING_PROTECTION),
@@ -376,18 +381,6 @@ fun AirPodsSettingsScreen(
                     navigateToHearingProtection = navigateToHearingProtection,
                     navigateToHearingAid = navigateToHearingAid
                 )
-            }
-
-            if (shown(MainSetting.NAME)) Column {
-                StyledList {
-                    item { _, _ ->
-                        EditableListRow(
-                            label = stringResource(R.string.name),
-                            value = deviceName.text,
-                            onCommit = onRename
-                        )
-                    }
-                }
             }
 
             if (any(
@@ -428,6 +421,7 @@ fun AirPodsSettingsScreen(
                     if (shown(MainSetting.CASE_SOUNDS)) {
                         StyledToggle(
                             label = stringResource(R.string.case_sounds),
+                            description = stringResource(R.string.case_sounds_description),
                             checked = state.caseSounds,
                             onCheckedChange = setCaseSounds
                         )
@@ -436,7 +430,8 @@ fun AirPodsSettingsScreen(
                         StyledToggle(
                             label = stringResource(R.string.off_listening_mode),
                             description = stringResource(R.string.off_listening_mode_description),
-                            checked = flag(AACPManager.Companion.ControlCommandIdentifiers.ALLOW_OFF_OPTION),
+                            checked = state.controlStates[AACPManager.Companion.ControlCommandIdentifiers.ALLOW_OFF_OPTION]
+                                ?.firstOrNull()?.let { it == 0x01.toByte() } ?: state.offListeningMode,
                             onCheckedChange = setOffListeningMode
                         )
                     }
@@ -452,16 +447,6 @@ fun AirPodsSettingsScreen(
                         StyledListItem(name = stringResource(R.string.app_settings), onClick = navigateToAppSettings)
                     }
                 }
-            }
-
-            if (shown(MainSetting.ABOUT)) Column {
-                AboutCard(
-                    modelName = state.modelName,
-                    actualModel = state.actualModel,
-                    serialNumbers = state.serialNumbers,
-                    version = state.version3,
-                    navigateToVersion = navigateToVersion
-                )
             }
 
             if (shown(MainSetting.DISCONNECT)) Column {
@@ -480,6 +465,27 @@ fun AirPodsSettingsScreen(
                         text = stringResource(R.string.disconnect),
                         style = MaterialTheme.typography.bodyLarge
                     )
+                }
+            }
+        }
+
+        OneUiPage(scrollState = scrollState) {
+            val split = LocalPageLayout.current == PageLayout.Split
+            val start = if (split) settings.indexOfFirst { it.startsSecondPane() } else -1
+            if (start > 0) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        SettingsPane(settings.take(start))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        SettingsPane(settings.drop(start))
+                    }
+                }
+            } else {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        SettingsPane(settings)
+                    }
                 }
             }
         }
@@ -569,6 +575,10 @@ fun AirPodsSettingsScreen(
                                 )
                             }
                     ) {
+                        OutlinedButton(
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+                            onClick = navigateToAppSettings
+                        ) { Text(stringResource(R.string.app_settings)) }
                         Column(
                             modifier = Modifier
                                 .align(Alignment.Center)
@@ -808,17 +818,14 @@ fun AirPodsSettingsScreenPreviewApple() {
                 setOffListeningMode = {},
                 disconnect = {},
 
-                onRename = {},
                 navigateToHearingProtection = {},
                 navigateToHearingAid = {},
                 navigateToLeftLongPress = {},
                 navigateToRightLongPress = {},
-                                navigateToAdaptiveStrength = {},
                         navigateToHeadTracking = {},
                 navigateToAccessibility = {},
-                navigateToVersion = {},
+                navigateToAbout = {},
                 navigateToCallControlScreen = {},
-                navigateToMicrophoneSettings = {},
                 navigateToEqualizer = {},
 
                 activateDemoMode = {},
@@ -853,17 +860,14 @@ fun AirPodsSettingsScreenPreviewMaterial() {
                 setOffListeningMode = {},
                 disconnect = {},
 
-                onRename = {},
                 navigateToHearingProtection = {},
                 navigateToHearingAid = {},
                 navigateToLeftLongPress = {},
                 navigateToRightLongPress = {},
-                                navigateToAdaptiveStrength = {},
                         navigateToHeadTracking = {},
                 navigateToAccessibility = {},
-                navigateToVersion = {},
+                navigateToAbout = {},
                 navigateToCallControlScreen = {},
-                navigateToMicrophoneSettings = {},
                 navigateToEqualizer = {},
 
                 activateDemoMode = {},
@@ -871,4 +875,13 @@ fun AirPodsSettingsScreenPreviewMaterial() {
             )
         }
     }
+}
+
+// Split at card boundaries, falling back to one pane when a model lacks a group.
+private fun MainSetting.startsSecondPane() = when (this) {
+    MainSetting.LISTENING_MODE, MainSetting.CONVERSATION_AWARENESS, MainSetting.EQUALIZER,
+    MainSetting.ADAPTIVE_AUDIO, MainSetting.MICROPHONE,
+    MainSetting.CALL_CONTROLS, MainSetting.HEARING_PROTECTION, MainSetting.HEARING_AID,
+    MainSetting.ACCESSIBILITY -> true
+    else -> false
 }

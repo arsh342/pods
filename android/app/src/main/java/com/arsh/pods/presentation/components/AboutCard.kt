@@ -16,53 +16,43 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-@file:OptIn(ExperimentalEncodingApi::class)
-
 package com.arsh.pods.presentation.components
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import com.arsh.pods.R
-import kotlin.io.encoding.ExperimentalEncodingApi
+import com.arsh.pods.presentation.viewmodel.AirPodsUiState
 
 @Composable
-fun AboutCard(
-    modelName: String,
-    actualModel: String,
-    serialNumbers: List<String>,
-    version: String?,
-    navigateToVersion: () -> Unit
-) {
-    val serialNumbers = listOf(
-        serialNumbers[0],
-        stringResource(R.string.left) + " " + serialNumbers[1],
-        stringResource(R.string.right) + " " + serialNumbers[2],
-    )
-    val serialNumber = remember { mutableIntStateOf(0) }
-
-    StyledList (title = stringResource(R.string.about)) {
-        StyledListItem(
-            name = stringResource(R.string.model_name),
-            description = modelName
-        )
-
-        StyledListItem(
-            name = stringResource(R.string.model_number),
-            description = actualModel
-        )
-
-        StyledListItem (
-            name = stringResource(R.string.serial_number),
-            description = serialNumbers[serialNumber.intValue],
-            onClick = { serialNumber.intValue = (serialNumber.intValue + 1) % serialNumbers.size }
-        )
-
-        StyledListItem(
-            name = stringResource(R.string.version),
-            description = version,
-            onClick = navigateToVersion,
-        )
+fun AboutCard(state: AirPodsUiState, onRename: (String) -> Unit) {
+    val unavailable = "—"
+    StyledList {
+        if (state.isLocallyConnected) {
+            item { _, _ ->
+                EditableListRow(stringResource(R.string.name), state.deviceName, onRename)
+            }
+        } else {
+            StyledListItem(name = stringResource(R.string.name), description = state.deviceName.ifBlank { unavailable })
+        }
+    }
+    StyledList {
+        StyledListItem(name = stringResource(R.string.model_name),
+            description = state.instance?.model?.name ?: state.modelName.ifBlank { unavailable })
+        StyledListItem(name = stringResource(R.string.model_number), description = state.actualModel.ifBlank { unavailable })
+    }
+    StyledList(title = stringResource(R.string.serial_number)) {
+        StyledListItem(name = "AirPods", description = state.serialNumbers.getOrNull(0).orEmpty().ifBlank { unavailable })
+        state.serialNumbers.getOrNull(1)?.takeIf { it.isNotBlank() }?.let {
+            StyledListItem(name = stringResource(R.string.left), description = it)
+        }
+        state.serialNumbers.getOrNull(2)?.takeIf { it.isNotBlank() }?.let {
+            StyledListItem(name = stringResource(R.string.right), description = it)
+        }
+    }
+    StyledList(title = "Firmware") {
+        listOf(state.version1, state.version2, state.version3).forEachIndexed { index, value ->
+            StyledListItem(name = stringResource(R.string.version) + " " + (index + 1),
+                description = value.ifBlank { unavailable })
+        }
     }
 }

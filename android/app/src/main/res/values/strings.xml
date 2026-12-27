@@ -12,6 +12,7 @@
     <string name="buds">Buds</string>
     <string name="case_alt">Case</string>
     <string name="test">Test</string>
+    <string name="about_airpods">About AirPods</string>
     <string name="name">Name</string>
     <string name="noise_control">Listening Mode</string>
     <string name="off">Off</string>
@@ -303,6 +304,8 @@
     <string name="app_settings">App settings</string>
     <string name="hide_background_notification">Hide background notification</string>
     <string name="hide_background_notification_description">Turn off “Background Service Status”.</string>
+    <string name="case_sounds_description">Pods sends this choice on each connection. The case doesn’t confirm its setting.</string>
+    <string name="case_sounds_send_failed">Couldn’t send the case sound setting. Pods will retry on the next connection.</string>
     <string name="case_sounds">Charging case sounds</string>
     <string name="widget_settings">Widget settings</string>
     <string name="widget_background_colour">Background colour</string>
@@ -324,4 +327,17 @@
     <string name="eq_preset_acoustic">Acoustic</string>
     <string name="eq_presets">Presets</string>
     <string name="eq_preset_flat">Flat</string>
+    <string name="mode_widget">Pods listening modes</string>
+    <string name="mode_widget_description">Change listening modes from the home screen</string>
+    <string name="mode_unavailable">Listening mode unavailable</string>
+    <string name="selected_mode">%1$s selected</string>
+    <string name="mode_highlight">Selected mode colour</string>
+    <string name="mode_background_transparency">Background transparency %1$d%%</string>
+    <string name="mode_highlight_transparency">Selection transparency %1$d%%</string>
+    <string name="mode_blue">Blue</string>
+    <string name="mode_green">Mint</string>
+    <string name="mode_purple">Purple</string>
+    <string name="mode_orange">Amber</string>
+    <string name="mode_red">Coral</string>
+    <string name="mode_neutral">Neutral</string>
 </resources>

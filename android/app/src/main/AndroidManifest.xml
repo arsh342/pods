@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
     <uses-feature
         android:name="android.hardware.telephony"
         android:required="false" />
@@ -52,6 +53,14 @@
         android:theme="@style/Theme.Pods"
         android:description="@string/app_description"
         tools:ignore="UnusedAttribute" >
+        <receiver android:name=".presentation.widgets.ListeningWidget"
+            android:label="@string/mode_widget" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/listening_widget_info" />
+        </receiver>
+
         <receiver
             android:name=".presentation.widgets.BatteryWidget"
             android:exported="false">
@@ -94,7 +103,7 @@
         <service
             android:name=".services.AirPodsService"
             android:enabled="true"
-            android:exported="true"
+            android:exported="false"
             android:foregroundServiceType="connectedDevice"
             android:permission="android.permission.BLUETOOTH_CONNECT" />
         <service

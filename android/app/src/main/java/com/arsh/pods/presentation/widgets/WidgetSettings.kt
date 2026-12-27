@@ -24,7 +24,9 @@ import androidx.core.content.edit
 data class WidgetAppearance(
     val theme: WidgetTheme = WidgetTheme.SYSTEM,
     // The default matches the Galaxy battery widget.
-    val transparency: Int = 35
+    val transparency: Int = 35,
+    val highlight: ModeHighlight = ModeHighlight.BLUE,
+    val highlightTransparency: Int = 0
 )
 
 /** Each widget on the home screen keeps its own appearance. */
@@ -38,7 +40,10 @@ object WidgetSettings {
         return WidgetAppearance(
             theme = WidgetTheme.entries.find { it.name == stored.getString("theme_$widgetId", null) }
                 ?: defaults.theme,
-            transparency = stored.getInt("transparency_$widgetId", defaults.transparency)
+            transparency = stored.getInt("transparency_$widgetId", defaults.transparency).coerceIn(0, 100),
+            highlight = ModeHighlight.entries.find { it.name == stored.getString("highlight_$widgetId", null) }
+                ?: defaults.highlight,
+            highlightTransparency = stored.getInt("highlight_alpha_$widgetId", 0).coerceIn(0, 80)
         )
     }
 
@@ -46,6 +51,8 @@ object WidgetSettings {
         preferences(context).edit {
             putString("theme_$widgetId", appearance.theme.name)
             putInt("transparency_$widgetId", appearance.transparency)
+            putString("highlight_$widgetId", appearance.highlight.name)
+            putInt("highlight_alpha_$widgetId", appearance.highlightTransparency)
         }
     }
 
@@ -60,6 +67,8 @@ object WidgetSettings {
         preferences(context).edit {
             remove("theme_$widgetId")
             remove("transparency_$widgetId")
+            remove("highlight_$widgetId")
+            remove("highlight_alpha_$widgetId")
         }
     }
 }

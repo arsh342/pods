@@ -87,6 +87,7 @@ fun CollapsingPage(
     val expandedHeight = with(density) {
         (LocalWindowInfo.current.containerSize.height * ExpandedFraction).toDp()
     }
+    .coerceAtMost(if (LocalPageLayout.current == PageLayout.Compact) Dp.Infinity else 156.dp)
     // How far the header can travel. Zero on screens too short to have room for it.
     val range = with(density) { (expandedHeight - collapsedTop).toPx() }.coerceAtLeast(0f)
     SideEffect { state.heightOffsetLimit = -range }

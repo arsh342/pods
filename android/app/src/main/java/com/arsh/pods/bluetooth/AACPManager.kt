@@ -176,8 +176,8 @@ class AACPManager {
         )
     }
 
-    var controlCommandStatusList: MutableList<ControlCommandStatus> =
-        mutableListOf<ControlCommandStatus>()
+    private val controlStatus = java.util.concurrent.ConcurrentHashMap<ControlCommandIdentifiers, ControlCommandStatus>()
+    val controlCommandStatusList: Collection<ControlCommandStatus> get() = controlStatus.values
     var controlCommandListeners: MutableMap<ControlCommandIdentifiers, MutableList<ControlCommandListener>> =
         mutableMapOf()
 
@@ -211,20 +211,16 @@ class AACPManager {
     var customEqCallback: ((CustomEq) -> Unit)? = null
 
     fun getControlCommandStatus(identifier: ControlCommandIdentifiers): ControlCommandStatus? {
-        return controlCommandStatusList.find { it.identifier == identifier }
+        return controlStatus[identifier]
     }
 
-    private fun setControlCommandStatusValue(
+    internal fun setControlCommandStatusValue(
         identifier: ControlCommandIdentifiers, value: ByteArray
     ) {
-        val existingStatus = getControlCommandStatus(identifier)
-        if (existingStatus?.value.contentEquals(value)) {
-            controlCommandStatusList.remove(existingStatus)
-        }
+        controlStatus[identifier] = ControlCommandStatus(identifier, value)
         controlCommandListeners[identifier]?.forEach { listener ->
             listener.onControlCommandReceived(ControlCommand(identifier.value, value))
         }
-        controlCommandStatusList.add(ControlCommandStatus(identifier, value))
 
         if (identifier == ControlCommandIdentifiers.OWNS_CONNECTION) {
             owns = value.isNotEmpty() && value[0] == 0x01.toByte()
@@ -310,41 +306,17 @@ class AACPManager {
     }
 
     fun sendControlCommand(identifier: Byte, value: ByteArray): Boolean {
-        val controlPacket = createControlCommandPacket(identifier, value)
-        setControlCommandStatusValue(
-            ControlCommandIdentifiers.fromByte(identifier) ?: return false, value
-        )
-        return sendDataPacket(controlPacket)
+        return sendDataPacket(createControlCommandPacket(identifier, value))
     }
 
-    @OptIn(ExperimentalStdlibApi::class)
-    fun sendControlCommand(identifier: Byte, value: Byte): Boolean {
-        val controlPacket = createControlCommandPacket(identifier, byteArrayOf(value))
-        setControlCommandStatusValue(
-            ControlCommandIdentifiers.fromByte(identifier) ?: return false, byteArrayOf(value)
-        )
-        return sendDataPacket(controlPacket)
-    }
+    fun sendControlCommand(identifier: Byte, value: Byte): Boolean =
+        sendControlCommand(identifier, byteArrayOf(value))
 
-    fun sendControlCommand(identifier: Byte, value: Boolean): Boolean {
-        val controlPacket = createControlCommandPacket(
-            identifier, if (value) byteArrayOf(0x01) else byteArrayOf(0x02)
-        )
-        setControlCommandStatusValue(
-            ControlCommandIdentifiers.fromByte(identifier) ?: return false,
-            if (value) byteArrayOf(0x01) else byteArrayOf(0x02)
-        )
-        return sendDataPacket(controlPacket)
-    }
+    fun sendControlCommand(identifier: Byte, value: Boolean): Boolean =
+        sendControlCommand(identifier, if (value) byteArrayOf(0x01) else byteArrayOf(0x02))
 
-    fun sendControlCommand(identifier: Byte, value: Int): Boolean {
-        val controlPacket = createControlCommandPacket(identifier, byteArrayOf(value.toByte()))
-        setControlCommandStatusValue(
-            ControlCommandIdentifiers.fromByte(identifier) ?: return false,
-            byteArrayOf(value.toByte())
-        )
-        return sendDataPacket(controlPacket)
-    }
+    fun sendControlCommand(identifier: Byte, value: Int): Boolean =
+        sendControlCommand(identifier, value.toByte())
 
     fun parseProximityKeysResponse(data: ByteArray): Map<ProximityKeyType, ByteArray> {
         Log.d(
@@ -1145,7 +1117,7 @@ class AACPManager {
         try {
             Log.d(TAG, "Sending packet: ${packet.joinToString(" ") { "%02X".format(it) }}")
 
-            if (packet[4] == Opcodes.CONTROL_COMMAND) {
+            val pending = if (packet[4] == Opcodes.CONTROL_COMMAND) {
                 val controlCommand = try {
                     ControlCommand.fromByteArray(packet)
                 } catch (e: Exception) {
@@ -1157,17 +1129,18 @@ class AACPManager {
                     TAG, "Control command: ${controlCommand.identifier.toHexString()} - ${
                     controlCommand.value.joinToString(" ") { "%02X".format(it) }
                 }")
-                setControlCommandStatusValue(
-                    ControlCommandIdentifiers.fromByte(controlCommand.identifier) ?: return false,
-                    controlCommand.value
-                )
-            }
+                val id = ControlCommandIdentifiers.fromByte(controlCommand.identifier) ?: return false
+                id to controlCommand.value
+            } else null
 
             val socket = BluetoothConnectionManager.aacpSocket ?: return false
 
             if (socket.isConnected) {
-                socket.outputStream?.write(packet)
-                socket.outputStream?.flush()
+                val output = socket.outputStream ?: return false
+                output.write(packet)
+                output.flush()
+                // A completed write is local state, not an acknowledgement from the case.
+                pending?.let { (id, value) -> setControlCommandStatusValue(id, value) }
                 return true
             } else {
                 Log.d(TAG, "Can't send packet: Socket not initialized or connected")
@@ -1276,7 +1249,7 @@ class AACPManager {
     fun disconnected() {
         Log.d(TAG, "Disconnected, clearing state")
         customEqReported = false
-        controlCommandStatusList.clear()
+        controlStatus.clear()
         controlCommandListeners.clear()
         owns = false
         oldConnectedDevices = listOf()

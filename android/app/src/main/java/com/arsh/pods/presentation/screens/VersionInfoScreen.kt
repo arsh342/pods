@@ -20,11 +20,9 @@ package com.arsh.pods.presentation.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -33,46 +31,25 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.arsh.pods.R
-import com.arsh.pods.presentation.components.StyledList
-import com.arsh.pods.presentation.components.StyledListItem
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.arsh.pods.presentation.components.AboutCard
 import com.arsh.pods.presentation.viewmodel.AirPodsViewModel
 
 @Composable
-fun VersionScreen(viewModel: AirPodsViewModel) {
-    val state by viewModel.uiState.collectAsState()    
-
-val topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
-val bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 40.dp
-
+fun AboutAirPodsScreen(viewModel: AirPodsViewModel) {
+    val state by viewModel.uiState.collectAsState()
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = Modifier.fillMaxSize()
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = 12.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(start = 12.dp, end = 12.dp, top = top + 76.dp, bottom = bottom + 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Spacer(modifier = Modifier.height(topPadding))
-        StyledList(title = stringResource(R.string.version)) {
-            StyledListItem(
-                name = stringResource(R.string.version) + " 1",
-                description = state.version1,
-                enabled = false
-            )
-
-            StyledListItem(
-                name = stringResource(R.string.version) + " 2",
-                description = state.version2,
-                enabled = false
-            )
-
-            StyledListItem(
-                name = stringResource(R.string.version) + " 3",
-                description = state.version3,
-                enabled = false
-            )
-        }
-        Spacer(modifier = Modifier.height(bottomPadding))
+        AboutCard(state, onRename = viewModel::setName)
     }
 }

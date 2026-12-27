@@ -18,7 +18,6 @@ import androidx.navigation3.ui.NavDisplay
 import com.arsh.pods.bluetooth.AACPManager
 import com.arsh.pods.data.updates.updates
 import com.arsh.pods.presentation.screens.AccessibilitySettingsScreen
-import com.arsh.pods.presentation.screens.AdaptiveStrengthScreen
 import com.arsh.pods.presentation.screens.AirPodsSettingsRoute
 import com.arsh.pods.presentation.screens.AppSettingsScreen
 import com.arsh.pods.presentation.screens.CallControlScreen
@@ -29,11 +28,10 @@ import com.arsh.pods.presentation.screens.HearingProtectionScreen
 import com.arsh.pods.presentation.screens.LoadingScreen
 import com.arsh.pods.presentation.screens.LongPress
 import com.arsh.pods.presentation.screens.EqualizerScreen
-import com.arsh.pods.presentation.screens.MicrophoneSettingsRoute
 import com.arsh.pods.presentation.screens.OpenSourceLicensesScreen
 import com.arsh.pods.presentation.screens.TransparencySettingsScreen
 import com.arsh.pods.presentation.screens.UpdateHearingTestRoute
-import com.arsh.pods.presentation.screens.VersionScreen
+import com.arsh.pods.presentation.screens.AboutAirPodsScreen
 import com.arsh.pods.presentation.viewmodel.AirPodsViewModel
 import com.arsh.pods.presentation.viewmodel.AppSettingsViewModel
 
@@ -72,7 +70,6 @@ fun AppNavGraph(
                                 tab = tab,
                                 scrollState = scrollState(tab),
                                 navigateToAppSettings = { navigate(Screen.AppSettings) },
-                                onRename = airPodsViewModel::setName,
                                 navigateToHearingProtection = { navigate(Screen.HearingProtection) },
                                 navigateToHearingAid = { navigate(Screen.HearingAid) },
                                 navigateToLeftLongPress = {
@@ -85,12 +82,10 @@ fun AppNavGraph(
                                         Screen.LongPress("Right")
                                     )
                                 },
-                                navigateToAdaptiveStrength = { navigate(Screen.AdaptiveStrength) },
                                 navigateToHeadTracking = { navigate(Screen.HeadTracking) },
                                 navigateToAccessibility = { navigate(Screen.Accessibility) },
-                                navigateToVersion = { navigate(Screen.VersionInfo) },
+                                navigateToAbout = { navigate(Screen.VersionInfo) },
                                 navigateToCallControlScreen = { navigate(Screen.CallControl(it)) },
-                                navigateToMicrophoneSettings = { navigate(Screen.MicrophoneSettings) },
                                 navigateToEqualizer = { navigate(Screen.Equalizer) },
                             )
                         }
@@ -141,11 +136,6 @@ fun AppNavGraph(
                             HearingAidAdjustmentsScreen(airPodsViewModel)
                         }
 
-                    Screen.AdaptiveStrength ->
-                        page(screen) {
-                            if (!airPodsViewModel.isReady) LoadingScreen()
-                            AdaptiveStrengthScreen(airPodsViewModel)
-                        }
 
                     Screen.OpenSourceLicenses ->
                         page(screen) {
@@ -160,7 +150,7 @@ fun AppNavGraph(
                     Screen.VersionInfo ->
                         page(screen) {
                             if (!airPodsViewModel.isReady) LoadingScreen()
-                            VersionScreen(airPodsViewModel)
+                            else AboutAirPodsScreen(airPodsViewModel)
                         }
 
                     Screen.HearingProtection ->
@@ -204,11 +194,6 @@ fun AppNavGraph(
                             else EqualizerScreen(airPodsViewModel)
                         }
 
-                    is Screen.MicrophoneSettings ->
-                        page(screen) {
-                            if (!airPodsViewModel.isReady) LoadingScreen()
-                            MicrophoneSettingsRoute(viewModel = airPodsViewModel)
-                        }
                 }
             },
             transitionSpec = {

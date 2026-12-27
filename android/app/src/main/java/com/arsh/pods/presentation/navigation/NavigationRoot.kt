@@ -67,7 +67,6 @@ fun NavigationRoot(
     fun titleOf(screen: Screen) = when (screen) {
         Screen.AirPodsSettings -> if (state.isLocallyConnected) state.deviceName else stringResource(R.string.app_name)
         Screen.Accessibility -> stringResource(R.string.accessibility)
-        Screen.AdaptiveStrength -> stringResource(R.string.customize_adaptive_audio)
         Screen.AppSettings -> stringResource(R.string.settings)
         Screen.HeadTracking -> stringResource(R.string.head_tracking)
         Screen.HearingAid -> stringResource(R.string.hearing_aid)
@@ -77,9 +76,8 @@ fun NavigationRoot(
         Screen.OpenSourceLicenses -> stringResource(R.string.open_source_licenses)
         Screen.TransparencyCustomization -> stringResource(R.string.customize_transparency_mode)
         Screen.UpdateHearingTest -> stringResource(R.string.update_hearing_test)
-        Screen.VersionInfo -> stringResource(R.string.version)
+        Screen.VersionInfo -> stringResource(R.string.about_airpods)
         is Screen.CallControl -> screen.action
-        Screen.MicrophoneSettings -> stringResource(R.string.microphone_mode)
         Screen.Equalizer -> stringResource(R.string.equalizer)
     }
 
@@ -125,7 +123,7 @@ fun NavigationRoot(
         showBackButton = !onMainScreen,
         onNavigateBack = { backStack.removeAt(backStack.lastIndex) },
         actionButtons = actionButtons,
-        bottomBar = if (showTabs) { hazeState ->
+        tabs = if (showTabs) { hazeState ->
             FloatingTabBar(selected = tab, onSelect = { tab = it }, hazeState = hazeState)
         } else null
     ) {

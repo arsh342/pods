@@ -40,6 +40,8 @@ import com.arsh.pods.bluetooth.AACPManager
 import com.arsh.pods.bluetooth.BluetoothConnectionManager
 import com.arsh.pods.data.AirPodsNotifications
 import com.arsh.pods.data.NoiseControlMode
+import com.arsh.pods.presentation.widgets.requestListeningMode
+import com.arsh.pods.presentation.widgets.supportedModes
 import kotlin.io.encoding.ExperimentalEncodingApi
 
 @RequiresApi(Build.VERSION_CODES.Q)
@@ -115,8 +117,8 @@ class AirPodsQSService : TileService() {
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(ancStatusReceiver, ancIntentFilter, RECEIVER_EXPORTED)
-                registerReceiver(availabilityReceiver, availabilityIntentFilter, RECEIVER_EXPORTED)
+                registerReceiver(ancStatusReceiver, ancIntentFilter, RECEIVER_NOT_EXPORTED)
+                registerReceiver(availabilityReceiver, availabilityIntentFilter, RECEIVER_NOT_EXPORTED)
             } else {
                 registerReceiver(ancStatusReceiver, ancIntentFilter)
                 registerReceiver(availabilityReceiver, availabilityIntentFilter)
@@ -153,10 +155,10 @@ class AirPodsQSService : TileService() {
             return
         }
 
-        val clickBehavior = "cycle" // sharedPreferences.getString("qs_click_behavior", "dialog") ?: "dialog"
+        val clickBehavior = sharedPreferences.getString("qs_click_behavior", "cycle")
 
         if (clickBehavior == "dialog") {
-            launchDialogActivity()
+            if (isLocked) unlockAndRun { launchDialogActivity() } else launchDialogActivity()
         } else {
             cycleAncMode()
         }
@@ -189,17 +191,10 @@ class AirPodsQSService : TileService() {
     }
 
     private fun cycleAncMode() {
-        val service = ServiceManager.getService()
-        if (service == null) {
-            Log.d("AirPodsQSService", "Tile clicked (cycle mode) but service is null.")
-            return
-        }
-        val nextMode = getNextAncMode()
-        Log.d("AirPodsQSService", "Cycling ANC mode to: $nextMode")
-        service.aacpManager.sendControlCommand(
-            AACPManager.Companion.ControlCommandIdentifiers.LISTENING_MODE.value,
-            nextMode
-        )
+        val modes = supportedModes()
+        if (modes.isEmpty()) return
+        val current = ServiceManager.getService()?.getANC() ?: currentAncMode
+        requestListeningMode(modes[(modes.indexOf(current) + 1) % modes.size])
     }
 
     private fun updateTile() {
@@ -208,7 +203,7 @@ class AirPodsQSService : TileService() {
 
         val deviceName = sharedPreferences.getString("name", "AirPods") ?: "AirPods"
 
-        if (isAirPodsConnected) {
+        if (isAirPodsConnected && supportedModes().isNotEmpty()) {
             tile.state = Tile.STATE_ACTIVE
             tile.label = getModeLabel(currentAncMode)
             tile.subtitle = deviceName
@@ -230,27 +225,6 @@ class AirPodsQSService : TileService() {
 
     private fun isOffModeEnabled(): Boolean {
         return sharedPreferences.getBoolean("off_listening_mode", true)
-    }
-
-    private fun getAvailableModes(): List<Int> {
-        val modes = mutableListOf(
-            NoiseControlMode.TRANSPARENCY.ordinal + 1,
-            NoiseControlMode.ADAPTIVE.ordinal + 1,
-            NoiseControlMode.NOISE_CANCELLATION.ordinal + 1
-        )
-        if (isOffModeEnabled()) {
-            modes.add(0, NoiseControlMode.OFF.ordinal + 1)
-        }
-        return modes
-    }
-
-    private fun getNextAncMode(): Int {
-        val availableModes = getAvailableModes()
-        Log.d("AirPodsQSService", "availableModes: $availableModes, currentAncMode: $currentAncMode")
-        val currentIndex = availableModes.indexOf(currentAncMode)
-        val nextIndex = (currentIndex + 1) % availableModes.size
-        Log.d("AirPodsQSService", "nextIndex: $nextIndex")
-        return availableModes[nextIndex]
     }
 
     private fun getModeLabel(mode: Int): String {

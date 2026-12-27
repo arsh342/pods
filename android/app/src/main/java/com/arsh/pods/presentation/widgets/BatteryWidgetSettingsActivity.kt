@@ -23,6 +23,16 @@ import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import android.widget.FrameLayout
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -78,7 +88,9 @@ class BatteryWidgetSettingsActivity : ComponentActivity() {
         val result = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
         setResult(RESULT_CANCELED, result)
         // Launchers have to be able to start this screen, so only accept one of our own widgets.
-        if (manager.getAppWidgetInfo(widgetId)?.provider != ComponentName(this, BatteryWidget::class.java)) {
+        val provider = manager.getAppWidgetInfo(widgetId)?.provider
+        val listening = provider == ComponentName(this, ListeningWidget::class.java)
+        if (!listening && provider != ComponentName(this, BatteryWidget::class.java)) {
             finish()
             return
         }
@@ -91,7 +103,9 @@ class BatteryWidgetSettingsActivity : ComponentActivity() {
             PodsTheme {
                 var theme by rememberSaveable { mutableStateOf(stored.theme) }
                 var transparency by rememberSaveable { mutableFloatStateOf(stored.transparency.toFloat()) }
-                val appearance = WidgetAppearance(theme, transparency.roundToInt())
+                var highlight by rememberSaveable { mutableStateOf(stored.highlight) }
+                var selectionFade by rememberSaveable { mutableFloatStateOf(stored.highlightTransparency.toFloat()) }
+                val appearance = WidgetAppearance(theme, transparency.roundToInt(), highlight, selectionFade.roundToInt())
 
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainer,
@@ -106,7 +120,7 @@ class BatteryWidgetSettingsActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Text(
-                            text = stringResource(R.string.widget_settings),
+                            text = stringResource(if (listening) R.string.mode_widget else R.string.widget_settings),
                             style = MaterialTheme.typography.headlineSmall,
                             modifier = Modifier.padding(horizontal = 20.dp)
                         )
@@ -122,7 +136,9 @@ class BatteryWidgetSettingsActivity : ComponentActivity() {
                             contentAlignment = Alignment.Center
                         ) {
                             val views = remember(appearance) {
-                                BatteryWidgetRenderer.preview(this@BatteryWidgetSettingsActivity, battery, appearance)
+                                val context = this@BatteryWidgetSettingsActivity
+                                if (listening) ListeningWidget.preview(context, appearance)
+                                else BatteryWidgetRenderer.preview(context, battery, appearance)
                             }
                             AndroidView(
                                 factory = { FrameLayout(it) },
@@ -130,7 +146,9 @@ class BatteryWidgetSettingsActivity : ComponentActivity() {
                                     it.removeAllViews()
                                     it.addView(views.apply(it.context, it))
                                 },
-                                modifier = Modifier.size(231.dp, 75.dp)
+                                modifier = if (listening) Modifier.padding(horizontal = 16.dp)
+                                    .widthIn(max = 340.dp).fillMaxWidth().height(60.dp)
+                                else Modifier.size(231.dp, 75.dp)
                             )
                         }
                         SegmentedSelector(
@@ -144,12 +162,25 @@ class BatteryWidgetSettingsActivity : ComponentActivity() {
                             onSelect = { theme = it }
                         )
                         StyledSlider(
-                            label = stringResource(R.string.widget_transparency, transparency.roundToInt()),
+                            label = stringResource(
+                                if (listening) R.string.mode_background_transparency else R.string.widget_transparency,
+                                transparency.roundToInt()
+                            ),
                             value = transparency,
                             onValueChange = { transparency = it },
                             valueRange = 0f..100f,
                             independent = true
                         )
+                        if (listening) {
+                            HighlightPicker(highlight) { highlight = it }
+                            StyledSlider(
+                                label = stringResource(R.string.mode_highlight_transparency, selectionFade.roundToInt()),
+                                value = selectionFade,
+                                onValueChange = { selectionFade = it },
+                                valueRange = 0f..80f,
+                                independent = true
+                            )
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             StyledButton(onClick = { finish() }, modifier = Modifier.weight(1f)) {
                                 Text(stringResource(R.string.cancel))
@@ -159,7 +190,8 @@ class BatteryWidgetSettingsActivity : ComponentActivity() {
                                     val context = this@BatteryWidgetSettingsActivity
                                     WidgetSettings.save(context, widgetId, appearance)
                                     // Battery levels may have arrived since the screen opened.
-                                    ServiceManager.getService()?.updateBatteryWidget()
+                                    if (listening) ListeningWidget.refresh(context)
+                                    else ServiceManager.getService()?.updateBatteryWidget()
                                         ?: BatteryWidgetRenderer.update(context, manager, intArrayOf(widgetId), battery)
                                     setResult(RESULT_OK, result)
                                     finish()
@@ -169,6 +201,41 @@ class BatteryWidgetSettingsActivity : ComponentActivity() {
                             ) {
                                 Text(stringResource(R.string.save))
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HighlightPicker(selected: ModeHighlight, choose: (ModeHighlight) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(R.string.mode_highlight),
+            modifier = Modifier.padding(start = 20.dp),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(28.dp))
+                .padding(8.dp).selectableGroup(),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            ModeHighlight.entries.forEach { option ->
+                val name = stringResource(option.label)
+                Box(
+                    Modifier.size(48.dp).clip(CircleShape)
+                        .selectable(option == selected, role = Role.RadioButton, onClick = { choose(option) })
+                        .semantics { contentDescription = name },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(Modifier.size(34.dp).background(Color(option.color), CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        if (option == selected) {
+                            Text("✓", color = Color(WidgetAppearance(highlight = option).selectedInk(false)),
+                                style = MaterialTheme.typography.titleMedium)
                         }
                     }
                 }

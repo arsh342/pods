@@ -25,9 +25,9 @@ import com.arsh.pods.data.BatteryStatus
 private val order =
     listOf(BatteryComponent.HEADSET, BatteryComponent.LEFT, BatteryComponent.RIGHT, BatteryComponent.CASE)
 
-/** The parts that call for the low battery notification: at 10% or below and running down. */
-fun lowBatteryParts(battery: List<Battery>): List<Battery> = shownBatteryParts(battery)
-    .filter { it.level <= 10 && it.status == BatteryStatus.NOT_CHARGING }
+/** The parts that call for the low battery notification: at or below the configured threshold and running down. */
+fun lowBatteryParts(battery: List<Battery>, limit: (Int) -> Int = { 10 }): List<Battery> = shownBatteryParts(battery)
+    .filter { it.level <= limit(it.component) && it.status == BatteryStatus.NOT_CHARGING }
 
 /** The parts the notification pictures: every one with a known level, left to right. */
 fun shownBatteryParts(battery: List<Battery>): List<Battery> = battery

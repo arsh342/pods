@@ -48,6 +48,8 @@ import com.arsh.pods.data.Battery
 import com.arsh.pods.data.BatteryComponent
 import com.arsh.pods.data.BatteryStatus
 import com.arsh.pods.data.Capability
+import com.arsh.pods.data.ListeningProfile
+import com.arsh.pods.presentation.widgets.listeningModes
 import com.arsh.pods.data.CustomEq
 import com.arsh.pods.data.EqBands
 import com.arsh.pods.data.EqMemory
@@ -211,7 +213,7 @@ class AirPodsViewModel(
         loadCurrentStatus()
         loadATT()
         observeATT()
-        observeSharedPreferences()
+        sharedPreferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         loadEqMemory()
         observeCustomEq()
         if (isDemoMode) activateDemoMode()
@@ -246,6 +248,7 @@ class AirPodsViewModel(
 //    }
 
     override fun onCleared() {
+        if (::sharedPreferences.isInitialized) sharedPreferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
         listeners.forEach { (id, listener) ->
             controlRepo.remove(id, listener)
         }
@@ -270,6 +273,41 @@ class AirPodsViewModel(
     }
 
     /** Switches the equalizer off; the saved hand-made setting stays as it is. */
+    private var profileJob: kotlinx.coroutines.Job? = null
+
+    internal fun applyProfile(profile: ListeningProfile) {
+        val state = uiState.value
+        if (!state.isLocallyConnected || isDemoMode || !isReady) return
+        val owner = service
+        val socket = BluetoothConnectionManager.aacpSocket ?: return
+        if (profileJob?.isActive == true) {
+            owner.sendToast("A profile is already being applied.")
+            return
+        }
+        if (profile.strength != null) strengthWrite?.cancel()
+        profileJob = viewModelScope.launch(Dispatchers.IO) {
+            val manager = owner.aacpManager
+            fun connected() = BluetoothConnectionManager.aacpSocket === socket && socket.isConnected
+            val failures = mutableListOf<String>()
+            fun write(label: String, command: ControlCommandIdentifiers, value: Int?, supported: Boolean) {
+                if (value != null && (!supported || !connected() || !manager.sendControlCommand(command.value, value))) failures.add(label)
+            }
+            write("listening mode", ControlCommandIdentifiers.LISTENING_MODE, profile.mode,
+                profile.mode in listeningModes(state.capabilities, state.offListeningMode))
+            write("adaptive audio", ControlCommandIdentifiers.AUTO_ANC_STRENGTH, profile.strength,
+                Capability.ADAPTIVE_AUDIO in state.capabilities)
+            write("conversation awareness", ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG, profile.conversation,
+                Capability.CONVERSATION_AWARENESS in state.capabilities)
+            profile.eq?.let { eq ->
+                if (Capability.CUSTOM_EQ in state.capabilities && connected() && manager.sendCustomEqPacket(eq) && connected()) {
+                    rememberEq(uiState.value.eqMemory.picked())
+                    _uiState.update { it.copy(customEq = eq) }
+                } else failures.add("equalizer")
+            }
+            owner.sendToast(if (failures.isEmpty()) "Profile sent" else "Couldn’t apply " + failures.joinToString())
+        }
+    }
+
     fun turnOffEq() {
         rememberEq(_uiState.value.eqMemory.picked())
         sendCustomEq(_uiState.value.customEq.withBands(50, 50, 50).withEnabled(false))
@@ -338,16 +376,14 @@ class AirPodsViewModel(
         _uiState.update { it.copy(deviceName = name) }
     }
 
-    private fun observeSharedPreferences() {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            when (key) {
-                "name" -> loadName()
-                "off_listening_mode", "automatic_ear_detection", "automatic_connection_ctrl_cmd",
-                "head_gestures", "left_long_press_action", "right_long_press_action",
-                "dynamic_end_of_charge" -> loadSharedPreferences()
-            }
+    // SharedPreferences holds listeners weakly. Keep the name in sync across pages.
+    private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when (key) {
+            "name" -> loadName()
+            "off_listening_mode", "automatic_ear_detection", "automatic_connection_ctrl_cmd",
+            "head_gestures", "left_long_press_action", "right_long_press_action",
+            "dynamic_end_of_charge" -> loadSharedPreferences()
         }
-        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
     }
 
     private fun observeBroadcasts() {
@@ -420,10 +456,26 @@ class AirPodsViewModel(
         )
     }
 
+    private var strengthWrite: kotlinx.coroutines.Job? = null
+
     fun setControlCommandInt(
         identifier: ControlCommandIdentifiers, value: Int
     ) {
-        setControlCommandValue(identifier, byteArrayOf(value.toByte()))
+        if (identifier != ControlCommandIdentifiers.AUTO_ANC_STRENGTH || isDemoMode) {
+            setControlCommandValue(identifier, byteArrayOf(value.toByte()))
+            return
+        }
+        // Finish the pending slider write even if the user changes tabs.
+        val socket = BluetoothConnectionManager.aacpSocket ?: return
+        val data = byteArrayOf(value.coerceIn(0, 100).toByte())
+        _uiState.update { it.copy(controlStates = it.controlStates + (identifier to data)) }
+        strengthWrite?.cancel()
+        strengthWrite = viewModelScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(150)
+            if (BluetoothConnectionManager.aacpSocket === socket && socket.isConnected) {
+                controlRepo.setValue(identifier, data)
+            }
+        }
     }
 
     fun setControlCommandByte(
@@ -554,8 +606,10 @@ class AirPodsViewModel(
     }
 
     fun setCaseSounds(enabled: Boolean) {
-        setControlCommandBoolean(ControlCommandIdentifiers.IN_CASE_TONE_CONFIG, enabled)
-        sharedPreferences.edit { putBoolean("case_sounds", enabled) }
+        if (!isDemoMode) {
+            sharedPreferences.edit { putBoolean("case_sounds", enabled) }
+            service.sendCaseSoundsChoice()
+        }
         _uiState.update {
             it.copy(caseSounds = enabled)
         }
@@ -608,11 +662,12 @@ class AirPodsViewModel(
     }
 
     fun reconnectFromSavedMac() {
-        service.reconnectFromSavedMac()
+        if (isReady && !service.companionAudio.request(connect = true)) service.reconnectFromSavedMac()
     }
 
     fun setName(name: String) {
-        service.setName(name)
+        if (isDemoMode) _uiState.update { it.copy(deviceName = name) }
+        else if (isReady && uiState.value.isLocallyConnected) service.setName(name)
     }
 
     fun startHeadTracking() {
@@ -757,6 +812,7 @@ class AirPodsViewModel(
                 it.copy(isLocallyConnected = false)
             }
         } else {
+            if (service.companionAudio.request(connect = false)) return
             service.disconnectAirPods()
             if (appContext.checkSelfPermission("android.permission.BLUETOOTH_PRIVILEGED") != PackageManager.PERMISSION_GRANTED) {
                 Toast.makeText(

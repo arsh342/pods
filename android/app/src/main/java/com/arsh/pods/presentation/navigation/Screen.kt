@@ -26,9 +26,6 @@ sealed interface Screen: NavKey {
     @Serializable
     data object HearingAidAdjustments: Screen
 
-    @Serializable
-    data object AdaptiveStrength: Screen
-
 //    @Serializable
 //    data object CameraControl: Screen
 
@@ -53,9 +50,6 @@ sealed interface Screen: NavKey {
     data class CallControl(
         val action: String
     ): Screen
-
-    @Serializable
-    data object MicrophoneSettings: Screen
 
     @Serializable
     data object Equalizer: Screen

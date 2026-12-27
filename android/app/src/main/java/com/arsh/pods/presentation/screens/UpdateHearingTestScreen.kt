@@ -40,7 +40,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import com.arsh.pods.presentation.components.DialogField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -249,9 +249,10 @@ fun UpdateHearingTestScreen(
                     textAlign = TextAlign.End,
                     style = MaterialTheme.typography.labelSmall
                 )
-                OutlinedTextField(
+                DialogField(
+                    label = "Left $freq", showLabel = false,
                     value = leftEQ.value[index].toString(),
-                    onValueChange = { newValue ->
+                    change = { newValue ->
                         val parsed = newValue.toFloatOrNull()
                         if (parsed != null) {
                             val newArray = leftEQ.value.copyOf()
@@ -260,17 +261,13 @@ fun UpdateHearingTestScreen(
                             Log.d(TAG, "Left EQ updated at index $index to $parsed")
                         }
                     },
-//                        label = { Text("Value", fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontFamily = FontFamily(Font(R.font.sf_pro))) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    textStyle = TextStyle(
-                        fontFamily = FontFamily.Default,
-                        fontSize = MaterialTheme.typography.bodyMedium.fontSize
-                    ),
                     modifier = Modifier.weight(1f)
                 )
-                OutlinedTextField(
+                DialogField(
+                    label = "Right $freq", showLabel = false,
                     value = rightEQ.value[index].toString(),
-                    onValueChange = { newValue ->
+                    change = { newValue ->
                         val parsed = newValue.toFloatOrNull()
                         if (parsed != null) {
                             val newArray = rightEQ.value.copyOf()
@@ -279,12 +276,7 @@ fun UpdateHearingTestScreen(
                             Log.d(TAG, "Right EQ updated at index $index to $parsed")
                         }
                     },
-//                        label = { Text("Value", fontSize = MaterialTheme.typography.bodyMedium.fontSize, fontFamily = FontFamily(Font(R.font.sf_pro))) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    textStyle = TextStyle(
-                        fontFamily = FontFamily.Default,
-                        fontSize = MaterialTheme.typography.bodyMedium.fontSize
-                    ),
                     modifier = Modifier.weight(1f)
                 )
             }

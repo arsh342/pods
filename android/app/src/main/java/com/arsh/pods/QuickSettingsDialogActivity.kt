@@ -94,6 +94,10 @@ import com.arsh.pods.presentation.components.IconAreaSize
 import com.arsh.pods.presentation.components.VerticalVolumeSlider
 import com.arsh.pods.data.AirPodsNotifications
 import com.arsh.pods.data.NoiseControlMode
+import com.arsh.pods.data.Capability
+import com.arsh.pods.presentation.widgets.supportedModes
+import com.arsh.pods.presentation.widgets.requestListeningMode
+import com.arsh.pods.bluetooth.BluetoothConnectionManager
 import com.arsh.pods.services.AirPodsService
 import com.arsh.pods.presentation.theme.PodsTheme
 import com.arsh.pods.bluetooth.AACPManager
@@ -104,6 +108,7 @@ class QuickSettingsDialogActivity : ComponentActivity() {
 
     private var airPodsService: AirPodsService? = null
     private var isBound = false
+    private var bindingRequested = false
 
     private var isNoiseControlExpandedState by mutableStateOf(false)
 
@@ -154,37 +159,15 @@ class QuickSettingsDialogActivity : ComponentActivity() {
         window.setGravity(Gravity.BOTTOM)
 
         Intent(this, AirPodsService::class.java).also { intent ->
-            bindService(intent, connection, BIND_AUTO_CREATE)
+            bindingRequested = bindService(intent, connection, BIND_AUTO_CREATE)
+            if (!bindingRequested) finish()
         }
 
-        setContent {
-            PodsTheme {
-                DraggableDismissBox(
-                    onDismiss = { finish() },
-                    onlyCollapseWhenClicked = {
-                        if (isNoiseControlExpandedState) {
-                            isNoiseControlExpandedState = false
-                            true
-                        } else {
-                            false
-                        }
-                    }
-                ) {
-                    if (isBound && airPodsService != null) {
-                        NewControlCenterDialogContent(
-                            service = airPodsService,
-                            isNoiseControlExpanded = isNoiseControlExpandedState,
-                            onNoiseControlExpandedChange = { isNoiseControlExpandedState = it }
-                        )
-                    }
-                }
-            }
-        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isBound) {
+        if (bindingRequested) {
             unbindService(connection)
             isBound = false
         }
@@ -313,17 +296,13 @@ fun NewControlCenterDialogContent(
     var currentAncMode by remember { mutableStateOf(NoiseControlMode.TRANSPARENCY) }
     var isConvAwarenessEnabled by remember { mutableStateOf(false) }
 
-    val isOffModeEnabled = remember { sharedPreferences.getBoolean("off_listening_mode", true) }
-    val availableModes = remember(isOffModeEnabled) {
-        mutableListOf(
-            NoiseControlMode.TRANSPARENCY,
-            NoiseControlMode.ADAPTIVE,
-            NoiseControlMode.NOISE_CANCELLATION
-        ).apply {
-            if (isOffModeEnabled) {
-                add(0, NoiseControlMode.OFF)
-            }
-        }
+    val availableModes = context.supportedModes().map { NoiseControlMode.entries[it - 1] }
+    val isOffModeEnabled = NoiseControlMode.OFF in availableModes
+    val supportsConversation = Capability.CONVERSATION_AWARENESS in
+        (service?.airpodsInstance?.model ?: AirPodsModels.remembered(context))?.capabilities.orEmpty()
+    if (availableModes.isEmpty() || BluetoothConnectionManager.aacpSocket?.isConnected != true) {
+        LaunchedEffect(Unit) { (context as? android.app.Activity)?.finish() }
+        return
     }
 
     val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -347,8 +326,13 @@ fun NewControlCenterDialogContent(
     }
 
     DisposableEffect(service, availableModes) {
+        val serviceContext = context
         val ancReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action == AirPodsNotifications.AIRPODS_DISCONNECTED) {
+                    (serviceContext as? android.app.Activity)?.finish()
+                    return
+                }
                 if (intent.action == AirPodsNotifications.ANC_DATA && service != null) {
                     val newModeOrdinal = intent.getIntExtra("data", NoiseControlMode.TRANSPARENCY.ordinal + 1) - 1
                     val newMode = NoiseControlMode.entries.getOrElse(newModeOrdinal) { NoiseControlMode.TRANSPARENCY }
@@ -361,9 +345,9 @@ fun NewControlCenterDialogContent(
                 }
             }
         }
-        val filter = IntentFilter(AirPodsNotifications.ANC_DATA)
+        val filter = IntentFilter(AirPodsNotifications.ANC_DATA).apply { addAction(AirPodsNotifications.AIRPODS_DISCONNECTED) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(ancReceiver, filter, Context.RECEIVER_EXPORTED)
+            context.registerReceiver(ancReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
             context.registerReceiver(ancReceiver, filter)
         }
@@ -375,7 +359,9 @@ fun NewControlCenterDialogContent(
                 initialMode = NoiseControlMode.TRANSPARENCY
             }
             currentAncMode = initialMode
-            isConvAwarenessEnabled = sharedPreferences.getBoolean("conversational_awareness", true)
+            isConvAwarenessEnabled = it.aacpManager.getControlCommandStatus(
+                AACPManager.Companion.ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG
+            )?.value?.firstOrNull()?.toInt() == 1
             Log.d("QSActivity", "Initial ANC: $currentAncMode, ConvAware: $isConvAwarenessEnabled")
         }
 
@@ -397,7 +383,7 @@ fun NewControlCenterDialogContent(
             }
         }
         val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION")
-        context.registerReceiver(volumeReceiver, filter)
+        context.registerReceiver(volumeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         onDispose {
             context.unregisterReceiver(volumeReceiver)
         }
@@ -499,11 +485,7 @@ fun NewControlCenterDialogContent(
                             availableModes = availableModes,
                             selectedMode = currentAncMode,
                             onModeSelected = { newMode ->
-                                service.aacpManager.sendControlCommand(
-                                    identifier = AACPManager.Companion.ControlCommandIdentifiers.LISTENING_MODE.value,
-                                    value = newMode.ordinal + 1
-                                )
-                                currentAncMode = newMode
+                                if (context.requestListeningMode(newMode.ordinal + 1)) currentAncMode = newMode
                             },
                             modifier = Modifier.fillMaxWidth(0.8f)
                         )
@@ -558,9 +540,9 @@ fun NewControlCenterDialogContent(
                                 )
                             }
 
-                            Spacer(modifier = Modifier.width(24.dp))
+                            if (supportsConversation) Spacer(modifier = Modifier.width(24.dp))
 
-                            Column(
+                            if (supportsConversation) Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
                                 modifier = Modifier.weight(1f)
@@ -580,11 +562,11 @@ fun NewControlCenterDialogContent(
                                         .clickable(
                                             onClick = {
                                                 val newState = !isConvAwarenessEnabled
-                                                service.aacpManager.sendControlCommand(
+                                                val sent = service.aacpManager.sendControlCommand(
                                                     identifier = AACPManager.Companion.ControlCommandIdentifiers.CONVERSATION_DETECT_CONFIG.value,
                                                     value = newState
                                                 )
-                                                isConvAwarenessEnabled = newState
+                                                if (sent) isConvAwarenessEnabled = newState
                                             },
                                             indication = null,
                                             interactionSource = remember { MutableInteractionSource() }

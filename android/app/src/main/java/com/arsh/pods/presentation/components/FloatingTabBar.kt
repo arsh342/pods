@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -80,7 +81,12 @@ private fun MainTab.icon(selected: Boolean): Int = when (this) {
 @Composable
 fun MainTab.title(): String = stringResource(label)
 
+internal val PhoneBarMargin = 12.dp
 private val ItemHeight = 48.dp
+private val RailItem = 52.dp
+private val RailGap = 6.dp
+private val RailInset = 6.dp
+internal val RailHeight = (RailItem + RailGap) * MainTab.entries.size - RailGap + RailInset * 2
 
 /** The floating capsule used to move between the main pages, styled like One UI's bottom tabs. */
 @Composable
@@ -93,10 +99,31 @@ fun FloatingTabBar(
     val barColor = if (isSystemInDarkTheme()) Color(0xFF252527) else Color(0xFFFFFFFF)
     val contentColor = MaterialTheme.colorScheme.onSurface
 
+    if (LocalPageLayout.current != PageLayout.Compact) {
+        Column(
+            modifier.shadow(6.dp, CircleShape)
+                .background(barColor, CircleShape).padding(RailInset).selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(RailGap)
+        ) {
+            MainTab.entries.forEach { tab ->
+                val active = selected == tab
+                Box(
+                    Modifier.size(RailItem).clip(CircleShape)
+                        .background(if (active) contentColor.copy(alpha = 0.11f) else Color.Transparent)
+                        .selectable(selected = active, role = Role.Tab) { onSelect(tab) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(painterResource(tab.icon(active)), tab.title(), Modifier.size(26.dp), tint = contentColor)
+                }
+            }
+        }
+        return
+    }
+
     BoxWithConstraints(
         modifier = modifier
             // As wide as the cards and buttons on the pages.
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = PhoneBarMargin)
             .fillMaxWidth()
             .shadow(6.dp, CircleShape)
             .clip(CircleShape)

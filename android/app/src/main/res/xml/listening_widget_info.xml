@@ -1,0 +1,10 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.arsh.pods.presentation.widgets.BatteryWidgetSettingsActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
+    android:previewLayout="@layout/listening_widget"
+    android:initialLayout="@layout/listening_widget"
+    android:description="@string/mode_widget_description"
+    android:minWidth="212dp" android:minHeight="52dp"
+    android:targetCellWidth="4" android:targetCellHeight="1"
+    android:resizeMode="horizontal" android:widgetCategory="home_screen"
+    android:updatePeriodMillis="0" />

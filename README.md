@@ -33,10 +33,14 @@ What you see depends on the AirPods model, firmware and Android version. Unsuppo
 
 ### Everyday use
 - Home, Controls, Sound and Settings pages with a floating tab bar.
-- Battery levels for the earbuds and case, and a Quick Settings tile for listening modes.
+- Battery levels for the earbuds and case.
+- Add the listening mode widget from your launcher. The Pods Quick Settings tile cycles modes by default. Enable **Open Quick Settings panel** in **App settings** to choose a mode directly.
+- Adjust Adaptive Audio and choose the microphone directly on **Sound**.
+- Open **Sound → Listening profiles** to save and apply a combination of listening mode, adaptive strength, conversation awareness and equalizer settings. A profile includes only settings the connected pair has reported.
 - Listening modes: noise cancellation, transparency, adaptive audio and off, where available.
 - Press-and-hold actions, call controls, microphone choice, ear detection and automatic connection.
-- Rename the AirPods directly on the Settings page.
+- Open **Home → About AirPods** for the device name, model, serial numbers and firmware details.
+- Tap the name in **Home → About AirPods** to rename your AirPods, then tap **Done** on the keyboard.
 - Pictures and icons that match the connected model.
 
 ### Equalizer
@@ -50,9 +54,20 @@ What you see depends on the AirPods model, firmware and Android version. Unsuppo
 - Rings turn red at 20% or below, in the widget and in the app.
 - Touch and hold the widget and tap **Settings** to choose a system, dark or light background and its transparency.
 
+### Listening modes widget
+- Touch and hold **Pods listening modes** and open **Settings** to preview changes for that widget.
+- Choose System, Dark or Light, then adjust the background from solid to fully transparent. Pick one of six colours for the selected mode and adjust its transparency separately, up to 80%.
+- Tap **Save** to apply. Each copy keeps its own appearance.
+
 ### Low battery
-- A notification pops up when an AirPod or the case reaches 10%, 5%, 2% and 1%.
+- Alerts default to 10%, 5%, 2% and 1%. Under **App settings → Battery alerts**, choose separate percentages for the earbuds and case. Leave either field blank to silence those alerts.
+- **Battery history** saves the last 240 battery changes locally by default. You can clear the list or turn off recording. The list can include readings from multiple pairs.
 - It looks like the home page, with a picture, battery ring and level for each part.
+
+### Bluetooth audio on Android 17
+- Pair your AirPods in Android settings and open Pods with the pair connected. Under **App settings → Bluetooth audio**, approve the system association to let Pods request Bluetooth audio connection changes without root. You can remove this association later.
+- If Android declines a request or the connection times out, use Android Bluetooth settings. The Pods control connection and Bluetooth audio can change independently.
+- **Connection diagnostics** shows the last control connection and case sound request. A successful write only tells you that Pods sent the request. The case does not confirm the setting or report why it chirped.
 
 ### Other settings
 - Charging case sounds on or off. The AirPods do not report this setting, so Pods sends your choice each time they connect.
